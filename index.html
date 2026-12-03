@@ -176,24 +176,14 @@
             opacity: .85;
         }
 
-        .stage {
-            position: relative;
-            height: 480px;
-        }
-
-        .stage canvas {
-            display: block;
+        .hero-photo {
+            justify-self: end;
             width: 100%;
-            height: 100%;
-            cursor: grab;
+            max-width: 420px;
         }
 
-        .stage .hint {
-            position: absolute;
-            right: 0;
-            bottom: 8px;
-            font-size: 12px;
-            color: var(--mute);
+        .hero-photo .photo {
+            aspect-ratio: 1 / 1;
         }
 
         /* 数字の帯 */
@@ -339,14 +329,7 @@
 
         /* プロフィール */
         .profile {
-            display: grid;
-            grid-template-columns: 340px 1fr;
-            gap: 48px;
-            align-items: start;
-        }
-
-        .profile .photo {
-            aspect-ratio: 1 / 1;
+            max-width: 880px;
         }
 
         dl.info {
@@ -551,11 +534,13 @@
             .hero .wrap {
                 grid-template-columns: 1fr;
                 min-height: 0;
-                padding-top: 56px;
+                padding: 56px 24px 48px;
+                gap: 36px;
             }
 
-            .stage {
-                height: 320px;
+            .hero-photo {
+                justify-self: start;
+                max-width: 320px;
             }
 
             .numbers .wrap {
@@ -571,15 +556,10 @@
                 border-top: 1px solid var(--line);
             }
 
-            .profile,
             .research,
             .club {
                 grid-template-columns: 1fr;
                 gap: 28px;
-            }
-
-            .profile .photo {
-                max-width: 360px;
             }
 
             .shots {
@@ -603,10 +583,6 @@
             .nav-links {
                 gap: 16px;
                 font-size: 13px;
-            }
-
-            .stage {
-                height: 260px;
             }
 
             .numbers .item {
@@ -696,9 +672,9 @@
                         <a class="btn" href="https://github.com/styamashita" target="_blank" rel="noopener">GitHub</a>
                     </div>
                 </div>
-                <div class="stage" id="stage" aria-label="自転車の立体の線画（ドラッグで回せます）" role="img">
-                    <span class="hint">ドラッグで回せます</span>
-                </div>
+                <figure class="hero-photo">
+                    <div class="photo"><img src="images/profile.jpg" alt="ロードバイクと一緒に写る山下昇人"></div>
+                </figure>
             </div>
         </div>
 
@@ -729,10 +705,7 @@
             <div class="wrap">
                 <p class="eyebrow">Profile</p>
                 <h2>プロフィール</h2>
-                <div class="profile">
-                    <figure>
-                        <div class="photo"><img src="images/profile.jpg" alt="ロードバイクと一緒に写る山下昇人"></div>
-                    </figure>
+                <div class="profile card">
                     <div>
                         <dl class="info">
                             <dt>所属</dt>
@@ -959,7 +932,7 @@
                             <td>部車予約Webアプリ（Claude Code と協働し、設計・設定・確認を担当）</td>
                         </tr>
                         <tr>
-                            <th>HTML / CSS / Three.js</th>
+                            <th>HTML / CSS</th>
                             <td>Web ページの制作（このサイト）</td>
                         </tr>
                         <tr>
@@ -986,167 +959,6 @@
         </div>
     </footer>
 
-    <!-- 立体の自転車（Three.js） -->
-    <script type="importmap">
-        { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
-    </script>
-    <script type="module">
-        import * as THREE from "three";
-
-        const stage = document.getElementById("stage");
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-        let renderer;
-        try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        } catch (e) {
-            stage.querySelector(".hint").textContent = "";
-            throw e;
-        }
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        stage.prepend(renderer.domElement);
-
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
-        camera.position.set(0, 0.5, 4.2);
-        camera.lookAt(0, 0.12, 0);
-
-        const ink = new THREE.LineBasicMaterial({ color: 0x171717 });
-        const soft = new THREE.LineBasicMaterial({ color: 0xa3a3a3 });
-        const accent = new THREE.LineBasicMaterial({ color: 0x2f5d50 });
-
-        const bike = new THREE.Group();
-        scene.add(bike);
-
-        // 線をつなぐ
-        const line = (pts, mat = ink) => {
-            const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(...p)));
-            const l = new THREE.Line(g, mat);
-            bike.add(l);
-            return l;
-        };
-        const circle = (r, n, cx, cy, z, mat = ink) => {
-            const pts = [];
-            for (let i = 0; i <= n; i++) {
-                const a = (i / n) * Math.PI * 2;
-                pts.push(new THREE.Vector3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z));
-            }
-            return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat);
-        };
-
-        // 車輪（スポーク付き。回転させる）
-        const wheels = [];
-        const makeWheel = (x) => {
-            const w = new THREE.Group();
-            w.position.set(x, 0, 0);
-            w.add(circle(0.36, 96, 0, 0, 0));          // タイヤ
-            w.add(circle(0.33, 96, 0, 0, 0, soft));    // リム
-            w.add(circle(0.03, 24, 0, 0, 0.04));       // ハブ
-            w.add(circle(0.03, 24, 0, 0, -0.04));
-            const spokes = [];
-            const n = 20;
-            for (let i = 0; i < n; i++) {
-                const a = (i / n) * Math.PI * 2;
-                const side = i % 2 === 0 ? 0.04 : -0.04;
-                spokes.push(new THREE.Vector3(Math.cos(a + 0.2) * 0.03, Math.sin(a + 0.2) * 0.03, side));
-                spokes.push(new THREE.Vector3(Math.cos(a) * 0.33, Math.sin(a) * 0.33, 0));
-            }
-            w.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(spokes), soft));
-            bike.add(w);
-            wheels.push(w);
-        };
-        makeWheel(-0.5);
-        makeWheel(0.5);
-
-        // フレーム
-        const R = [-0.5, 0, 0], BB = [-0.06, -0.07, 0], ST = [-0.2, 0.42, 0];
-        const HT = [0.36, 0.42, 0], HB = [0.41, 0.25, 0];
-        line([ST, BB]);                       // シートチューブ
-        line([BB, HB]);                       // ダウンチューブ
-        line([ST, HT]);                       // トップチューブ
-        line([HT, HB]);                       // ヘッドチューブ
-        for (const z of [0.045, -0.045]) {
-            line([[-0.19, 0.4, 0], [-0.5, 0, z]]);   // シートステー
-            line([[-0.06, -0.07, 0], [-0.5, 0, z]]); // チェーンステー
-            line([[0.41, 0.25, 0], [0.45, 0.12, z], [0.5, 0, z]]); // フォーク
-        }
-        // サドル
-        line([ST, [-0.24, 0.52, 0]]);
-        line([[-0.33, 0.53, 0], [-0.24, 0.535, 0], [-0.15, 0.525, 0]]);
-        // ステムとドロップハンドル
-        line([HT, [0.39, 0.47, 0], [0.47, 0.48, 0]]);
-        line([[0.47, 0.48, -0.21], [0.47, 0.48, 0.21]]);
-        for (const z of [0.21, -0.21]) {
-            line([[0.47, 0.48, z], [0.55, 0.47, z], [0.58, 0.41, z], [0.56, 0.35, z], [0.5, 0.33, z]]);
-        }
-        // チェーンリングとクランク（ここだけ差し色）
-        const crank = new THREE.Group();
-        crank.position.set(BB[0], BB[1], 0.06);
-        crank.add(circle(0.1, 48, 0, 0, 0, accent));
-        crank.add(new THREE.LineSegments(
-            new THREE.BufferGeometry().setFromPoints([
-                new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.17, 0.02),
-                new THREE.Vector3(0, 0, -0.12), new THREE.Vector3(0, 0.17, -0.14),
-            ]), ink));
-        bike.add(crank);
-        // チェーン
-        line([[BB[0], BB[1] + 0.1, 0.06], [-0.5, 0.04, 0.06]], soft);
-        line([[BB[0], BB[1] - 0.1, 0.06], [-0.5, -0.04, 0.06]], soft);
-
-        // 地面の影（薄い楕円）
-        const shadowMat = new THREE.LineBasicMaterial({ color: 0xd4d4d4 });
-        for (const r of [1.0, 0.7]) {
-            const pts = [];
-            for (let i = 0; i <= 96; i++) {
-                const a = (i / 96) * Math.PI * 2;
-                pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r * 0.32));
-            }
-            const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), shadowMat);
-            ring.position.y = -0.45;
-            scene.add(ring);
-        }
-
-        bike.scale.setScalar(1.12);
-        bike.position.y = -0.02;
-
-        // サイズ合わせ
-        const resize = () => {
-            const w = stage.clientWidth, h = stage.clientHeight;
-            renderer.setSize(w, h, false);
-            camera.aspect = w / h;
-            camera.updateProjectionMatrix();
-        };
-        new ResizeObserver(resize).observe(stage);
-        resize();
-
-        // ドラッグで回す
-        let base = -0.55, drag = 0, dragging = false, lastX = 0;
-        const el = renderer.domElement;
-        el.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; });
-        el.addEventListener("pointermove", e => { if (!dragging) return; drag += (e.clientX - lastX) * 0.01; lastX = e.clientX; });
-        const end = () => { dragging = false; el.style.cursor = "grab"; };
-        el.addEventListener("pointerup", end);
-        el.addEventListener("pointercancel", end);
-
-        // 画面に見えているときだけ動かす
-        let visible = true;
-        new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(stage);
-
-        const clock = new THREE.Clock();
-        const tick = () => {
-            const t = clock.getElapsedTime();
-            if (visible) {
-                const spin = reduce ? 0 : t * 1.6;
-                wheels.forEach(w => (w.rotation.z = -spin));
-                crank.rotation.z = -spin * 0.5;
-                const sway = reduce ? 0 : Math.sin(t * 0.25) * 0.35;
-                bike.rotation.y = base + sway + drag;
-                renderer.render(scene, camera);
-            }
-            requestAnimationFrame(tick);
-        };
-        tick();
-    </script>
 </body>
 
 </html>
